@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: { rolldownOptions: { input: ['index.html', 'privacy.html'] } },
   server: {
     host: '127.0.0.1',
     port: 5173,

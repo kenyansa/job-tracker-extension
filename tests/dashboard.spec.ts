@@ -48,3 +48,25 @@ test('scripts on the page cannot read the session', async ({ page }) => {
   await createAccount(page);
   expect(await page.evaluate(() => document.cookie + JSON.stringify({ ...localStorage }))).toBe('{}');
 });
+
+test('delete the account', async ({ page }) => {
+  const email = await createAccount(page);
+  await page.getByRole('button', { name: 'Account' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Password').fill('the wrong password');
+  await dialog.getByRole('button', { name: 'Delete my account' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Wrong password.');
+  await dialog.getByLabel('Password').fill('made-up test password');
+  await dialog.getByRole('button', { name: 'Delete my account' }).click();
+
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('made-up test password');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Wrong email or password.');
+});
+
+test('read the privacy policy without an account', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Privacy policy' }).click();
+  await expect(page.getByRole('heading', { name: 'Privacy policy' })).toBeVisible();
+});

@@ -97,6 +97,77 @@ describe('accounts', () => {
     expect((await guess()).statusCode).toBe(429);
     await strict.close();
   });
+
+  it('counts guesses per person behind a proxy, and ignores faked addresses', async () => {
+    const strict = await buildApp({
+      pool: database.pool,
+      appOrigin: origin,
+      attemptsPerMinute: 1,
+      trustedProxies: 'loopback',
+    });
+    // The proxy adds the real address last. Anything before it came from the person.
+    const guess = (forwarded: string) =>
+      strict.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        headers: { origin, 'x-forwarded-for': forwarded },
+        payload: { email: 'nobody@example.com', password },
+      });
+    expect((await guess('203.0.113.1')).statusCode).toBe(401);
+    expect((await guess('203.0.113.2')).statusCode).toBe(401);
+    expect((await guess('198.51.100.9, 203.0.113.1')).statusCode).toBe(429);
+    await strict.close();
+  });
+
+  it('asks for the invite code when there is one', async () => {
+    const inviteCode = 'made-up-invite-code';
+    const invited = await buildApp({
+      pool: database.pool,
+      appOrigin: origin,
+      attemptsPerMinute: 1000,
+      inviteCode,
+    });
+    const register = (extra: object) =>
+      invited.inject({
+        method: 'POST',
+        url: '/api/auth/register',
+        headers: { origin },
+        payload: { email: 'invited@example.com', password, ...extra },
+      });
+    const rules = await invited.inject({ method: 'GET', url: '/api/auth/register' });
+    expect(rules.json()).toEqual({ inviteRequired: true });
+    expect((await register({})).statusCode).toBe(403);
+    expect((await register({ inviteCode: 'wrong' })).statusCode).toBe(403);
+    expect((await register({ inviteCode })).statusCode).toBe(201);
+    await invited.close();
+  });
+
+  it('deletes an account and everything in it, with the right password only', async () => {
+    const call = await person('delete@example.com');
+    const other = await person('keep@example.com');
+    await other('POST', '/api/jobs', { title: 'Kept' });
+    await call('POST', '/api/jobs', { title: 'Engineer' });
+    const { token } = await pair(call);
+    await call('POST', '/api/pairing-code');
+    const count = async () => {
+      const { rows } = await database.pool.query<{ total: number }>(
+        `SELECT ((SELECT count(*) FROM users) + (SELECT count(*) FROM jobs) + (SELECT count(*) FROM sessions)
+           + (SELECT count(*) FROM connections) + (SELECT count(*) FROM pairing_codes))::int AS total`,
+      );
+      return rows[0]?.total ?? 0;
+    };
+    const before = await count();
+
+    expect((await call('DELETE', '/api/me', { password: 'not the password' })).statusCode).toBe(403);
+    expect(await count()).toBe(before);
+    expect((await call('DELETE', '/api/me', { password })).statusCode).toBe(204);
+
+    // One each of: person, job, session, connection and code.
+    expect(await count()).toBe(before - 5);
+    expect((await call('GET', '/api/me')).statusCode).toBe(401);
+    expect((await withToken(token, 'GET', '/api/ext/me')).statusCode).toBe(401);
+    expect((await other('GET', '/api/jobs')).json()).toMatchObject({ jobs: [{ title: 'Kept' }] });
+  });
 });
 
 describe('jobs', () => {
@@ -177,6 +248,16 @@ describe('extension', () => {
     const { connections } = (await call('GET', '/api/connections')).json<{ connections: { id: string }[] }>();
     await call('DELETE', `/api/connections/${connections[0]?.id}`);
     expect((await withToken(token, 'POST', '/api/ext/jobs', { title: 'Late' })).statusCode).toBe(401);
+  });
+});
+
+describe('settings', () => {
+  it('refuses a public address without an invite code', () => {
+    const settings = { DATABASE_URL: 'postgres://localhost/test', APP_ORIGIN: 'https://jobs.example.com' };
+    expect(() => readConfig(settings)).toThrow(/INVITE_CODE/);
+    expect(readConfig({ ...settings, INVITE_CODE: 'made-up-invite-code' }).APP_ORIGIN).toBe(
+      settings.APP_ORIGIN,
+    );
   });
 });
 

@@ -8,6 +8,7 @@ export async function createAccount(page: Page) {
   await page.getByRole('button', { name: 'Create an account' }).click();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('made-up test password');
+  await page.getByLabel('Invite code').fill('made-up-invite-code');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'No jobs yet' })).toBeVisible();
   return email;

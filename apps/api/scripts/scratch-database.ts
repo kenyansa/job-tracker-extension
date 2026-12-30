@@ -22,7 +22,8 @@ export async function scratchDatabase(suffix: string) {
     pool,
     async drop() {
       await pool.end();
-      await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      // Not forced: PostgreSQL waits for the last connections to close, and cutting them off would raise an error.
+      await admin.query(`DROP DATABASE IF EXISTS ${name}`);
       await admin.end();
     },
   };

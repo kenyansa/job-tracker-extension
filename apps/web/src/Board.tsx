@@ -1,11 +1,12 @@
 import { Job, JobList, type Status, statuses } from '@job-tracker/contracts';
 import { ApiError, messageOf, request, send } from '@job-tracker/contracts/client';
 import { useCallback, useEffect, useState } from 'react';
+import { AccountDialog } from './AccountDialog.tsx';
 import { ExtensionDialog } from './ExtensionDialog.tsx';
 import { JobDialog } from './JobDialog.tsx';
 import { statusNames } from './statusNames.ts';
 
-type Open = { name: 'job'; job: Job | null } | { name: 'extension' } | null;
+type Open = { name: 'job'; job: Job | null } | { name: 'extension' } | { name: 'account' } | null;
 
 const savedOn = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 
@@ -73,6 +74,9 @@ export function Board({ email, onSignedOut }: { email: string; onSignedOut: () =
         <img src="/icon.svg" alt="" className="size-8" />
         <h1 className="text-xl font-semibold tracking-tight">Job Tracker</h1>
         <span className="ml-auto text-sm text-muted">{email}</span>
+        <button className="btn" onClick={() => setOpen({ name: 'account' })}>
+          Account
+        </button>
         <button className="btn" onClick={() => void signOut()}>
           Sign out
         </button>
@@ -184,6 +188,9 @@ export function Board({ email, onSignedOut }: { email: string; onSignedOut: () =
             setOpen(null);
           }}
         />
+      )}
+      {open?.name === 'account' && (
+        <AccountDialog email={email} onClose={() => setOpen(null)} onDeleted={onSignedOut} />
       )}
       {open?.name === 'extension' && <ExtensionDialog onClose={() => setOpen(null)} />}
     </div>

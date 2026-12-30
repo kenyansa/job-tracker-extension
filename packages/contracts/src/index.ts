@@ -46,6 +46,9 @@ export const Credentials = z.strictObject({
   email: z.email('Enter a valid email address.').max(254).toLowerCase(),
   password: z.string().min(12, 'Use at least 12 characters.').max(200),
 });
+export const Registration = Credentials.extend({ inviteCode: z.string().trim().max(200).default('') });
+export const SignUpRules = z.object({ inviteRequired: z.boolean() });
+export const DeleteAccount = z.strictObject({ password: z.string().min(1, 'Enter your password.').max(200) });
 export const Me = z.object({ email: z.string() });
 
 export const PairingCode = z.object({ code: z.string(), expiresAt: z.string() });

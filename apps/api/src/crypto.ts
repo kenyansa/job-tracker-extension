@@ -30,6 +30,8 @@ export async function verifyPassword(password: string, stored: string) {
 
 export const newToken = () => randomBytes(32).toString('base64url');
 export const hashToken = (token: string) => createHash('sha256').update(token).digest();
+/** Compares two secrets without the time taken showing how much of a guess was right. */
+export const sameSecret = (a: string, b: string) => timingSafeEqual(hashToken(a), hashToken(b));
 
 // 32 characters, without I, L, O and U, which are easy to misread.
 const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';

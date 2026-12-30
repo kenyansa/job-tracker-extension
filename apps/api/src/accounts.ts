@@ -37,6 +37,18 @@ export async function checkPassword(pool: Pool, email: string, password: string)
   return { id: rows[0].id, email: rows[0].email };
 }
 
+/** Deletes the person and, through the database's cascades, everything saved for them. */
+export async function deleteAccount(pool: Pool, userId: string, password: string) {
+  const { rows } = await pool.query<{ password_hash: string }>(
+    'SELECT password_hash FROM users WHERE id = $1',
+    [userId],
+  );
+  if (!rows[0] || !(await verifyPassword(password, rows[0].password_hash))) {
+    throw new HttpError(403, 'Wrong password.');
+  }
+  await pool.query('DELETE FROM users WHERE id = $1', [userId]);
+}
+
 export async function startSession(pool: Pool, userId: string) {
   const token = newToken();
   await pool.query('DELETE FROM sessions WHERE expires_at < now()');
