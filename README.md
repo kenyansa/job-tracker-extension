@@ -1,0 +1,75 @@
+# Job Tracker
+
+A browser extension that saves the job post you are reading, and a dashboard that follows each application from saved to offer.
+
+| Part                 | Built with                                            |
+| -------------------- | ----------------------------------------------------- |
+| `apps/extension`     | WXT, React, Tailwind (Manifest V3)                    |
+| `apps/web`           | Vite, React, Tailwind                                 |
+| `apps/api`           | Node 24, Fastify, PostgreSQL                          |
+| `packages/contracts` | Zod schemas, API client and theme shared by all three |
+
+Everything is strict TypeScript.
+
+## Run it
+
+You need Node 24 and Docker.
+
+```sh
+npm install
+npm run setup       # writes a private .env and turns on the pre-commit secret check
+npm run db:up
+npm run db:migrate
+npm run dev
+```
+
+1. Open <http://localhost:5173> and create an account.
+2. In Chrome, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick `apps/extension/.output/chrome-mv3-dev`.
+3. On the dashboard choose **Browser extension**, get a code, and type it into the extension.
+4. Open any job post and click the extension.
+
+On WSL, that folder is at `\\wsl.localhost\<distro>\home\<you>\...` in the Windows folder picker.
+
+## Check it
+
+```sh
+npm run typecheck
+npm run lint
+npm test                # API against a real, temporary database, and page reading
+npm run test:e2e        # dashboard and extension in Chromium
+npm run check:secrets   # no secrets in the files Git would include
+npm run build && npm run check:bundles   # no server secrets in the public files
+```
+
+The first `test:e2e` needs `npx playwright install chromium`.
+
+The browser test opens the popup in a tab, because a test cannot click the toolbar button. Check that click by hand before a release.
+
+## How secrets are kept
+
+- **Nothing secret is in the repository.** `npm run setup` makes a random database password in `.env`, which Git ignores and only you can read. A pre-commit hook and CI both scan for secrets.
+- **Nothing secret is in the extension or dashboard.** Anyone can read those files, so they hold only public addresses. `check:bundles` fails if a server secret gets in. Any future third-party API key belongs in `apps/api`.
+- **The extension has its own token**, given in exchange for a code that works once and expires in 10 minutes. It can add jobs and cannot read, change or delete them. The dashboard can revoke it at any time.
+- **The database holds no usable credentials.** Passwords are hashed with scrypt; sessions, tokens and codes are stored as SHA-256 hashes.
+- **The session cookie** is `HttpOnly` and `SameSite=Strict`, and changes are accepted only from the dashboard's own address.
+- **Logs** never contain request bodies, cookies or tokens.
+
+## Extension permissions
+
+| Permission             | Why                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| `activeTab`            | Reads the current page, only after you click the extension                       |
+| `scripting`            | Runs the small function that reads the job details                               |
+| `storage`              | Remembers that this browser is connected                                         |
+| Access to the API only | Sends the job to your board. There is no access to other sites in the background |
+
+## Deploying
+
+Build with your public address, then run the API with the dashboard's folder:
+
+```sh
+API_URL=https://jobs.example.com APP_URL=https://jobs.example.com npm run build
+WEB_ROOT=apps/web/dist npm start -w @job-tracker/api
+```
+
+Set `DATABASE_URL`, `APP_ORIGIN` and `HOST` in the host's secret settings, not in a file. Use HTTPS: the cookie is then marked `Secure`. Behind a proxy, also set Fastify's `trustProxy`, or everyone shares one rate limit.

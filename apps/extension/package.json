@@ -1,0 +1,28 @@
+{
+  "name": "@job-tracker/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "build:firefox": "wxt build -b firefox --mv3",
+    "build:e2e": "WXT_OUT_DIR=.output-e2e API_URL=http://localhost:4100 APP_URL=http://localhost:4100 wxt build",
+    "zip": "wxt zip",
+    "typecheck": "wxt prepare && tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@job-tracker/contracts": "^0.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@wxt-dev/module-react": "^1.2.2",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.6",
+    "wxt": "^0.21.5"
+  }
+}

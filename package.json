@@ -1,0 +1,43 @@
+{
+  "name": "job-tracker-extension",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.ts",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "node --env-file=.env apps/api/scripts/migrate.ts",
+    "dev": "concurrently -k -n api,web,ext \"npm run dev -w @job-tracker/api\" \"npm run dev -w @job-tracker/web\" \"npm run dev -w @job-tracker/extension\"",
+    "build": "npm run build -w @job-tracker/web && npm run build -w @job-tracker/extension",
+    "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces --if-present",
+    "lint": "eslint . --max-warnings 0 && prettier --check .",
+    "format": "prettier --write .",
+    "test": "node --env-file=.env node_modules/vitest/vitest.mjs run",
+    "test:e2e": "npm run build:e2e && playwright test",
+    "build:e2e": "npm run build -w @job-tracker/web && npm run build:e2e -w @job-tracker/extension",
+    "check:secrets": "node scripts/check-secrets.ts",
+    "check:bundles": "node --env-file=.env scripts/check-bundles.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "jiti": "^2.7.0",
+    "prettier": "^3.10.3",
+    "secretlint": "^15.5.0",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.79.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,22 @@
+# Development database. The password comes from .env and the port is open to this computer only.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: job_tracker
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run npm run setup first}
+      POSTGRES_DB: job_tracker
+    ports:
+      # 5434, because 5432 and 5433 are often taken by other projects.
+      - '127.0.0.1:5434:5432'
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, because first-time setup runs a temporary server that answers only on the socket.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'job_tracker', '-d', 'job_tracker']
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  postgres:

@@ -1,0 +1,25 @@
+node_modules/
+dist/
+.output/
+.output-e2e/
+.wxt/
+coverage/
+playwright-report/
+test-results/
+
+# Secrets and local data
+.env
+.env.*
+!.env.example
+.npmrc.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.crx
+*.dump
+backups/
+
+*.log
+.DS_Store
+Thumbs.db

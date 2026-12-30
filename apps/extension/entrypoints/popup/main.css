@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+@import '@job-tracker/contracts/theme.css';
+
+body {
+  width: 22rem;
+}

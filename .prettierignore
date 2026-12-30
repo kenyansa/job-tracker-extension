@@ -1,0 +1,7 @@
+package-lock.json
+dist/
+.output/
+.output-e2e/
+.wxt/
+playwright-report/
+test-results/
