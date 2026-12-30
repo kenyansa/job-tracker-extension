@@ -1,0 +1,36 @@
+# Render makes the web service and database from this file. Setup steps are in the README.
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: job-tracker
+    runtime: node
+    plan: 0.5c-512mb
+    # The region cannot be changed later, and must be the same for both.
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci --include=dev --ignore-scripts && npm run build -w @job-tracker/web
+    preDeployCommand: node apps/api/scripts/migrate.ts
+    startCommand: node apps/api/src/server.ts
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: job-tracker-db
+          property: connectionString
+      - key: HOST
+        value: 0.0.0.0
+      - key: WEB_ROOT
+        value: apps/web/dist
+      # Render makes this up once. Copy it from the dashboard to invite people.
+      - key: INVITE_CODE
+        generateValue: true
+
+databases:
+  - name: job-tracker-db
+    plan: 0.1c-256mb
+    region: frankfurt
+    # The same version as compose.yaml.
+    postgresMajorVersion: '17'
+    # Only the web service can connect, not the internet.
+    ipAllowList: []
