@@ -65,6 +65,20 @@ The browser test opens the popup in a tab, because a test cannot click the toolb
 
 ## Deploying
 
+### Free, on Render and Neon
+
+[`render.yaml`](render.yaml) runs the app on Render's free plan, with the database on Neon's free plan. The app sleeps after 15 minutes without visitors and takes about a minute to wake. To keep it awake, change `plan` to a paid one.
+
+1. In [Neon](https://neon.com), create a project in the region nearest to Frankfurt and copy its connection string. Change `sslmode=require` to `sslmode=verify-full`, so the app always checks it is talking to Neon. The string contains the database password, so paste it only into Render.
+2. In [Render](https://dashboard.render.com), choose **New**, then **Blueprint**, and pick this repository. Check the region first: it cannot be changed later. Paste the connection string when asked for `DATABASE_URL`.
+3. When the deploy finishes, open the service's address and add `/api/health`. It should answer `{"ok":true}`. Then copy `INVITE_CODE` from the service's **Environment** page and use it to create your account.
+4. Set `TRUST_PROXY`. Until then everyone shares one limit of 10 sign-in attempts a minute. Open the site, find your request in the logs and read `remoteAddress`: that is Render's proxy. Set `TRUST_PROXY` to its address range, then look again. When the log shows your own public address, it is done. If it shows another proxy, add that proxy's published ranges too.
+5. Build the extension with the same address: `API_URL=https://... APP_URL=https://... npm run zip -w @job-tracker/extension`.
+
+After that, each merge to `main` is deployed once CI passes, and new migrations run before the new version starts. For a custom domain, set `APP_ORIGIN` to it.
+
+### Anywhere else
+
 Build with your public address, then run the API with the dashboard's folder:
 
 ```sh

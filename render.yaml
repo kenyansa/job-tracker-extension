@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Render makes the web service from this file. The database is on Neon. Setup steps are in the README.
+services:
+  - type: web
+    name: job-tracker
+    runtime: node
+    # Sleeps after 15 minutes without visitors. 0.5c-512mb is the smallest plan that stays awake.
+    plan: free
+    # The region cannot be changed later. Keep the database close to it.
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci --include=dev --ignore-scripts && npm run build -w @job-tracker/web
+    # Free services have no separate step for migrations. exec lets the server hear Render's stop signal.
+    startCommand: node apps/api/scripts/migrate.ts && exec node apps/api/src/server.ts
+    healthCheckPath: /api/health
+    envVars:
+      # Render asks for this once. It holds the database password, so it never goes in this file.
+      - key: DATABASE_URL
+        sync: false
+      - key: HOST
+        value: 0.0.0.0
+      - key: WEB_ROOT
+        value: apps/web/dist
+      # Render makes this up once. Copy it from the dashboard to invite people.
+      - key: INVITE_CODE
+        generateValue: true

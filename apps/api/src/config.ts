@@ -19,7 +19,8 @@ const Config = Settings.refine(
 );
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env) {
-  const result = Config.safeParse(env);
+  // Render says what the public address is. A custom domain still needs APP_ORIGIN.
+  const result = Config.safeParse({ ...env, APP_ORIGIN: env.APP_ORIGIN ?? env.RENDER_EXTERNAL_URL });
   if (result.success) return result.data;
   // Names only: a value printed here could be a password.
   const names = [...new Set(result.error.issues.map((issue) => String(issue.path[0])))];

@@ -251,7 +251,26 @@ describe('extension', () => {
   });
 });
 
+it('answers health checks however many there are', async () => {
+  const replies = await Promise.all(
+    Array.from({ length: 310 }, () => app.inject({ method: 'GET', url: '/api/health' })),
+  );
+  expect(replies.every((reply) => reply.statusCode === 200)).toBe(true);
+});
+
 describe('settings', () => {
+  it("uses Render's public address unless another is set", () => {
+    const settings = {
+      DATABASE_URL: 'postgresql://localhost/test',
+      INVITE_CODE: 'made-up-invite-code',
+      RENDER_EXTERNAL_URL: 'https://job-tracker.onrender.com',
+    };
+    expect(readConfig(settings).APP_ORIGIN).toBe('https://job-tracker.onrender.com');
+    expect(readConfig({ ...settings, APP_ORIGIN: 'https://jobs.example.com' }).APP_ORIGIN).toBe(
+      'https://jobs.example.com',
+    );
+  });
+
   it('refuses a public address without an invite code', () => {
     const settings = { DATABASE_URL: 'postgres://localhost/test', APP_ORIGIN: 'https://jobs.example.com' };
     expect(() => readConfig(settings)).toThrow(/INVITE_CODE/);

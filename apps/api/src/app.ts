@@ -108,7 +108,8 @@ export async function buildApp({
     return user;
   }
 
-  app.get('/api/health', async () => {
+  // Not limited: a host that is refused here would think the service is down and restart it.
+  app.get('/api/health', { config: { rateLimit: false } }, async () => {
     await pool.query('SELECT 1');
     return { ok: true };
   });
