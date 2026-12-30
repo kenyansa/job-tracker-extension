@@ -14,6 +14,7 @@
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:migrate": "node --env-file=.env apps/api/scripts/migrate.ts",
+    "predev": "npm run db:up && npm run db:migrate",
     "dev": "concurrently -k -n api,web,ext \"npm run dev -w @job-tracker/api\" \"npm run dev -w @job-tracker/web\" \"npm run dev -w @job-tracker/extension\"",
     "build": "npm run build -w @job-tracker/web && npm run build -w @job-tracker/extension",
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces --if-present",
