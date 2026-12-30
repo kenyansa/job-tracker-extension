@@ -1,11 +1,20 @@
-import { Me } from '@job-tracker/contracts';
+import { Me, SignUpRules } from '@job-tracker/contracts';
 import { messageOf, request } from '@job-tracker/contracts/client';
-import { type SubmitEvent, useState } from 'react';
+import { type SubmitEvent, useEffect, useState } from 'react';
 
 export function SignIn({ onSignedIn }: { onSignedIn: (email: string) => void }) {
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [inviteRequired, setInviteRequired] = useState(false);
+
+  useEffect(() => {
+    if (!creating) return;
+    request('/api/auth/register', SignUpRules).then(
+      (rules) => setInviteRequired(rules.inviteRequired),
+      (reason: unknown) => setError(messageOf(reason)),
+    );
+  }, [creating]);
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -15,7 +24,11 @@ export function SignIn({ onSignedIn }: { onSignedIn: (email: string) => void }) 
     try {
       const { email } = await request(`/api/auth/${creating ? 'register' : 'login'}`, Me, {
         method: 'POST',
-        body: { email: form.get('email'), password: form.get('password') },
+        body: {
+          email: form.get('email'),
+          password: form.get('password'),
+          ...(creating && inviteRequired && { inviteCode: form.get('inviteCode') }),
+        },
       });
       onSignedIn(email);
     } catch (reason) {
@@ -55,6 +68,12 @@ export function SignIn({ onSignedIn }: { onSignedIn: (email: string) => void }) 
             At least 12 characters.
           </p>
         )}
+        {creating && inviteRequired && (
+          <label className="grid gap-1 text-sm font-medium">
+            Invite code
+            <input className="field" name="inviteCode" autoComplete="off" maxLength={200} required />
+          </label>
+        )}
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}
@@ -73,6 +92,9 @@ export function SignIn({ onSignedIn }: { onSignedIn: (email: string) => void }) 
       >
         {creating ? 'I already have an account' : 'Create an account'}
       </button>
+      <a className="justify-self-start text-sm text-muted underline underline-offset-4" href="/privacy.html">
+        Privacy policy
+      </a>
     </main>
   );
 }

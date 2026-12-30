@@ -10,6 +10,8 @@ const app = await buildApp({
   appOrigin: config.APP_ORIGIN,
   webRoot: config.WEB_ROOT && resolve(config.WEB_ROOT),
   logger: true,
+  inviteCode: config.INVITE_CODE,
+  trustedProxies: config.TRUST_PROXY,
 });
 // Without this, a dropped idle connection would stop the server.
 pool.on('error', (error) =>

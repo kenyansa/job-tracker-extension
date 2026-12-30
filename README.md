@@ -72,4 +72,16 @@ API_URL=https://jobs.example.com APP_URL=https://jobs.example.com npm run build
 WEB_ROOT=apps/web/dist npm start -w @job-tracker/api
 ```
 
-Set `DATABASE_URL`, `APP_ORIGIN` and `HOST` in the host's secret settings, not in a file. Use HTTPS: the cookie is then marked `Secure`. Behind a proxy, also set Fastify's `trustProxy`, or everyone shares one rate limit.
+Put these in the host's secret settings, not in a file:
+
+| Setting        | Value                                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL` | The address of the PostgreSQL database                                                                                                                       |
+| `APP_ORIGIN`   | The public address. Use HTTPS: the cookie is then marked `Secure`                                                                                            |
+| `HOST`         | `0.0.0.0` if the host sends requests from outside the machine                                                                                                |
+| `INVITE_CODE`  | At least 16 characters. People need it to sign up, and an HTTPS address will not start without it                                                            |
+| `TRUST_PROXY`  | Address ranges of the host's proxies, such as `10.0.0.0/8`. Without it, everyone shares one rate limit. Never trust every address, or people can fake theirs |
+
+Make an invite code with `openssl rand -hex 12`. Changing it stops new sign-ups with the old one and leaves existing accounts alone.
+
+People can delete their account under **Account**. The privacy policy is at `/privacy.html`: read it before you publish, and change it whenever the data you keep changes.

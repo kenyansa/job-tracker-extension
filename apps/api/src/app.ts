@@ -2,11 +2,19 @@ import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
-import { ConnectRequest, Credentials, JobPatch, NewJob } from '@job-tracker/contracts';
+import {
+  ConnectRequest,
+  Credentials,
+  DeleteAccount,
+  JobPatch,
+  NewJob,
+  Registration,
+} from '@job-tracker/contracts';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import * as accounts from './accounts.ts';
+import { sameSecret } from './crypto.ts';
 import { HttpError } from './errors.ts';
 import * as jobs from './jobs.ts';
 
@@ -18,6 +26,10 @@ type Options = {
   logger?: boolean;
   /** Sign-in, sign-up and code attempts allowed per minute from one address. */
   attemptsPerMinute?: number;
+  /** Needed to create an account. Without it, anyone can. */
+  inviteCode?: string | undefined;
+  /** Proxies to believe about a person's address, as IP ranges with commas between. */
+  trustedProxies?: string | undefined;
 };
 
 const sessionCookie = 'session';
@@ -29,9 +41,11 @@ export async function buildApp({
   webRoot,
   logger = false,
   attemptsPerMinute = 10,
+  inviteCode,
+  trustedProxies,
 }: Options) {
   // Fastify logs the method, path and status only: never bodies, cookies or tokens.
-  const app = Fastify({ logger, bodyLimit: 64 * 1024 });
+  const app = Fastify({ logger, bodyLimit: 64 * 1024, trustProxy: trustedProxies ?? false });
   const https = appOrigin.startsWith('https:');
 
   await app.register(helmet, {
@@ -100,8 +114,12 @@ export async function buildApp({
   });
 
   // Accounts
+  app.get('/api/auth/register', () => ({ inviteRequired: inviteCode !== undefined }));
   app.post('/api/auth/register', attempts, async (request, reply) => {
-    const { email, password } = Credentials.parse(request.body);
+    const { email, password, inviteCode: given } = Registration.parse(request.body);
+    if (inviteCode !== undefined && !sameSecret(given, inviteCode)) {
+      throw new HttpError(403, 'This invite code is not right. Check it with the person who invited you.');
+    }
     return signIn(reply.code(201), await accounts.register(pool, email, password));
   });
   app.post('/api/auth/login', attempts, async (request, reply) => {
@@ -114,6 +132,11 @@ export async function buildApp({
     return reply.clearCookie(sessionCookie, cookieOptions).code(204).send();
   });
   app.get('/api/me', async (request) => ({ email: (await signedIn(request)).email }));
+  app.delete('/api/me', attempts, async (request, reply) => {
+    const user = await signedIn(request);
+    await accounts.deleteAccount(pool, user.id, DeleteAccount.parse(request.body).password);
+    return reply.clearCookie(sessionCookie, cookieOptions).code(204).send();
+  });
 
   // Jobs, for the dashboard
   app.get('/api/jobs', async (request) => ({
