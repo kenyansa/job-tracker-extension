@@ -18,9 +18,7 @@ You need Node 24 and Docker.
 ```sh
 npm install
 npm run setup       # writes a private .env and turns on the pre-commit secret check
-npm run db:up
-npm run db:migrate
-npm run dev
+npm run dev         # starts the database, updates its tables, then runs everything
 ```
 
 1. Open <http://localhost:5173> and create an account.
@@ -29,6 +27,8 @@ npm run dev
 4. Open any job post and click the extension.
 
 On WSL, that folder is at `\\wsl.localhost\<distro>\home\<you>\...` in the Windows folder picker.
+
+If `npm run dev` says it cannot find or connect to Docker, start Docker Desktop and run it again.
 
 ## Check it
 
