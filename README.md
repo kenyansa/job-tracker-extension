@@ -50,9 +50,9 @@ The browser test opens the popup in a tab, because a test cannot click the toolb
 - **Nothing secret is in the repository.** `npm run setup` makes a random database password in `.env`, which Git ignores and only you can read. A pre-commit hook and CI both scan for secrets.
 - **Nothing secret is in the extension or dashboard.** Anyone can read those files, so they hold only public addresses. `check:bundles` fails if a server secret gets in. Any future third-party API key belongs in `apps/api`.
 - **The extension has its own token**, given in exchange for a code that works once and expires in 10 minutes. It can add jobs and cannot read, change or delete them. The dashboard can revoke it at any time.
-- **The database holds no usable credentials.** Passwords are hashed with scrypt; sessions, tokens and codes are stored as SHA-256 hashes.
+- **The database holds no usable credentials.** Passwords are hashed with scrypt; sessions, tokens, codes and reset links are stored as SHA-256 hashes.
 - **The session cookie** is `HttpOnly` and `SameSite=Strict`, and changes are accepted only from the dashboard's own address.
-- **Logs** never contain request bodies, cookies or tokens.
+- **Logs** never contain request bodies, cookies or tokens. The one exception is on your own computer, where reset emails are printed in the terminal.
 
 ## Extension permissions
 
@@ -73,7 +73,8 @@ The browser test opens the popup in a tab, because a test cannot click the toolb
 2. In [Render](https://dashboard.render.com), choose **New**, then **Blueprint**, and pick this repository. Check the region first: it cannot be changed later. Paste the connection string when asked for `DATABASE_URL`.
 3. When the deploy finishes, open the service's address and add `/api/health`. It should answer `{"ok":true}`. Then copy `INVITE_CODE` from the service's **Environment** page and use it to create your account.
 4. Set `TRUST_PROXY`. Until then everyone shares one limit of 10 sign-in attempts a minute. Open the site, find your request in the logs and read `remoteAddress`: that is Render's proxy. Set `TRUST_PROXY` to its address range, then look again. When the log shows your own public address, it is done. If it shows another proxy, add that proxy's published ranges too.
-5. Build the extension with the same address: `API_URL=https://... APP_URL=https://... npm run zip -w @job-tracker/extension`.
+5. Turn on password reset. In [Brevo](https://www.brevo.com), verify a sender address and make an API key. On the service's **Environment** page, set `BREVO_API_KEY` to the key and `MAIL_FROM` to the address. Then ask for a reset with an account that uses a different address, to check that the email arrives.
+6. Build the extension with the same address: `API_URL=https://... APP_URL=https://... npm run zip -w @job-tracker/extension`.
 
 After that, each merge to `main` is deployed once CI passes, and new migrations run before the new version starts. For a custom domain, set `APP_ORIGIN` to it.
 
@@ -95,6 +96,8 @@ Put these in the host's secret settings, not in a file:
 | `HOST`         | `0.0.0.0` if the host sends requests from outside the machine                                                                                                |
 | `INVITE_CODE`  | At least 16 characters. People need it to sign up, and an HTTPS address will not start without it                                                            |
 | `TRUST_PROXY`  | Address ranges of the host's proxies, such as `10.0.0.0/8`. Without it, everyone shares one rate limit. Never trust every address, or people can fake theirs |
+
+`BREVO_API_KEY` and `MAIL_FROM` turn on password reset emails, sent through Brevo. Set both or neither. In development, without them, the email is printed in the terminal.
 
 Make an invite code with `openssl rand -hex 12`. Changing it stops new sign-ups with the old one and leaves existing accounts alone.
 

@@ -25,3 +25,8 @@ services:
       # Render makes this up once. Copy it from the dashboard to invite people.
       - key: INVITE_CODE
         generateValue: true
+      # For password reset emails. Add both by hand on the Environment page, as Render only asks at the start.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false

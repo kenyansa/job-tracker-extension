@@ -2,9 +2,17 @@ import { resolve } from 'node:path';
 import pg from 'pg';
 import { buildApp } from './app.ts';
 import { readConfig } from './config.ts';
+import { brevo, printMail } from './mail.ts';
 
 const config = readConfig();
 const pool = new pg.Pool({ connectionString: config.DATABASE_URL });
+// Without Brevo, a public server says that resets are not set up. A local one prints the email instead.
+const sendMail =
+  config.BREVO_API_KEY && config.MAIL_FROM
+    ? brevo(config.BREVO_API_KEY, config.MAIL_FROM)
+    : config.APP_ORIGIN.startsWith('https:')
+      ? undefined
+      : printMail;
 const app = await buildApp({
   pool,
   appOrigin: config.APP_ORIGIN,
@@ -12,6 +20,7 @@ const app = await buildApp({
   logger: true,
   inviteCode: config.INVITE_CODE,
   trustedProxies: config.TRUST_PROXY,
+  sendMail,
 });
 // Without this, a dropped idle connection would stop the server.
 pool.on('error', (error) =>

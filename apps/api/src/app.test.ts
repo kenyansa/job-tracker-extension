@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { scratchDatabase } from '../scripts/scratch-database.ts';
 import { buildApp } from './app.ts';
 import { readConfig } from './config.ts';
+import type { Mail } from './mail.ts';
 
 const origin = 'http://localhost:5173';
 const password = 'made-up test password';
@@ -251,6 +252,97 @@ describe('extension', () => {
   });
 });
 
+describe('password reset', () => {
+  const mails: Mail[] = [];
+  let mailing: typeof app;
+  beforeAll(async () => {
+    mailing = await buildApp({
+      pool: database.pool,
+      appOrigin: origin,
+      attemptsPerMinute: 1000,
+      sendMail: (mail) => {
+        mails.push(mail);
+        return Promise.resolve();
+      },
+    });
+  });
+  afterAll(() => mailing.close());
+
+  const post = (url: string, payload: object, to = mailing) =>
+    to.inject({ method: 'POST', url, headers: { origin }, payload });
+  const mailsTo = (email: string) => mails.filter((mail) => mail.to === email);
+  async function askForLink(email: string) {
+    const before = mailsTo(email).length;
+    expect((await post('/api/auth/forgot', { email })).statusCode).toBe(204);
+    await vi.waitFor(() => expect(mailsTo(email)).toHaveLength(before + 1), 10_000);
+    const token = /#reset=([\w-]+)$/m.exec(mailsTo(email).at(-1)?.text ?? '')?.[1];
+    expect(token).toBeDefined();
+    return token ?? '';
+  }
+  const age = (email: string, column: 'created_at' | 'expires_at') =>
+    database.pool.query(
+      `UPDATE password_resets SET ${column} = now() - interval '2 minutes'
+       WHERE user_id = (SELECT id FROM users WHERE email = $1)`,
+      [email],
+    );
+
+  it('changes the password once and signs out everywhere', async () => {
+    const email = 'forgot@example.com';
+    const call = await person(email);
+    const other = await person('bystander@example.com');
+    const token = await askForLink(email);
+    const next = 'a new made-up password';
+
+    expect((await post('/api/auth/reset', { token, password: 'too short' })).statusCode).toBe(400);
+    expect((await post('/api/auth/reset', { token, password: next })).statusCode).toBe(204);
+    expect((await call('GET', '/api/me')).statusCode).toBe(401);
+    expect((await other('GET', '/api/me')).statusCode).toBe(200);
+    expect((await post('/api/auth/login', { email, password })).statusCode).toBe(401);
+    expect((await post('/api/auth/login', { email, password: next })).statusCode).toBe(200);
+    expect((await post('/api/auth/reset', { token, password })).statusCode).toBe(400);
+  });
+
+  it('refuses an expired link and one that was replaced', async () => {
+    const email = 'slow@example.com';
+    await person(email);
+    const first = await askForLink(email);
+    await age(email, 'created_at');
+    const second = await askForLink(email);
+    expect((await post('/api/auth/reset', { token: first, password })).statusCode).toBe(400);
+    await age(email, 'expires_at');
+    expect((await post('/api/auth/reset', { token: second, password })).statusCode).toBe(400);
+  });
+
+  it('gives the same answer for an unknown email, and sends one email a minute', async () => {
+    const email = 'often@example.com';
+    await person(email);
+    await askForLink(email);
+    expect((await post('/api/auth/forgot', { email })).statusCode).toBe(204);
+    expect((await post('/api/auth/forgot', { email: 'nobody@example.com' })).statusCode).toBe(204);
+    // A later email shows that the two before it had their chance.
+    await person('after@example.com');
+    await askForLink('after@example.com');
+    expect(mailsTo(email)).toHaveLength(1);
+    expect(mailsTo('nobody@example.com')).toHaveLength(0);
+  });
+
+  it('stores only a hash of the link', async () => {
+    await person('hashed@example.com');
+    const token = await askForLink('hashed@example.com');
+    const { rows } = await database.pool.query<{ content: string }>(
+      `SELECT row_to_json(password_resets)::text || encode(token_hash, 'escape') AS content FROM password_resets`,
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.some((row) => row.content.includes(token))).toBe(false);
+  });
+
+  it('says so when email is not set up', async () => {
+    const reply = await post('/api/auth/forgot', { email: 'forgot@example.com' }, app);
+    expect(reply.statusCode).toBe(503);
+    expect(reply.json<{ message: string }>().message).toMatch(/not set up/);
+  });
+});
+
 it('answers health checks however many there are', async () => {
   const replies = await Promise.all(
     Array.from({ length: 310 }, () => app.inject({ method: 'GET', url: '/api/health' })),
@@ -269,6 +361,16 @@ describe('settings', () => {
     expect(readConfig({ ...settings, APP_ORIGIN: 'https://jobs.example.com' }).APP_ORIGIN).toBe(
       'https://jobs.example.com',
     );
+  });
+
+  it('needs the email key and sender together', () => {
+    const settings = {
+      DATABASE_URL: 'postgres://localhost/test',
+      APP_ORIGIN: origin,
+      BREVO_API_KEY: 'made-up',
+    };
+    expect(() => readConfig(settings)).toThrow(/MAIL_FROM/);
+    expect(readConfig({ ...settings, MAIL_FROM: 'jobs@example.com' }).MAIL_FROM).toBe('jobs@example.com');
   });
 
   it('refuses a public address without an invite code', () => {

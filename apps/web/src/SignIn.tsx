@@ -1,9 +1,14 @@
 import { Me, SignUpRules } from '@job-tracker/contracts';
 import { messageOf, request } from '@job-tracker/contracts/client';
 import { type SubmitEvent, useEffect, useState } from 'react';
+import { ForgotPassword } from './ForgotPassword.tsx';
+import { Welcome } from './Welcome.tsx';
 
-export function SignIn({ onSignedIn }: { onSignedIn: (email: string) => void }) {
+type Props = { notice?: string | undefined; onSignedIn: (email: string) => void };
+
+export function SignIn({ notice, onSignedIn }: Props) {
   const [creating, setCreating] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [inviteRequired, setInviteRequired] = useState(false);
@@ -37,15 +42,18 @@ export function SignIn({ onSignedIn }: { onSignedIn: (email: string) => void }) 
     }
   }
 
+  if (forgot) return <ForgotPassword onBack={() => setForgot(false)} />;
+
   return (
-    <main className="mx-auto grid min-h-dvh max-w-sm content-center gap-6 p-6">
-      <header className="grid gap-3">
-        <img src="/icon.svg" alt="" className="size-12" />
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {creating ? 'Create your account' : 'Sign in to Job Tracker'}
-        </h1>
-        <p className="text-muted">Save job posts from any page and follow each application.</p>
-      </header>
+    <Welcome
+      title={creating ? 'Create your account' : 'Sign in to Job Tracker'}
+      text="Save job posts from any page and follow each application."
+    >
+      {notice && !creating && (
+        <p role="status" className="rounded-lg border border-line bg-card p-4 text-sm">
+          {notice}
+        </p>
+      )}
       <form className="grid gap-4" onSubmit={submit}>
         <label className="grid gap-1 text-sm font-medium">
           Email
@@ -83,6 +91,17 @@ export function SignIn({ onSignedIn }: { onSignedIn: (email: string) => void }) 
           {creating ? 'Create account' : 'Sign in'}
         </button>
       </form>
+      {!creating && (
+        <button
+          className="cursor-pointer justify-self-start text-sm text-accent underline underline-offset-4"
+          onClick={() => {
+            setForgot(true);
+            setError('');
+          }}
+        >
+          I forgot my password
+        </button>
+      )}
       <button
         className="cursor-pointer justify-self-start text-sm text-accent underline underline-offset-4"
         onClick={() => {
@@ -95,6 +114,6 @@ export function SignIn({ onSignedIn }: { onSignedIn: (email: string) => void }) 
       <a className="justify-self-start text-sm text-muted underline underline-offset-4" href="/privacy.html">
         Privacy policy
       </a>
-    </main>
+    </Welcome>
   );
 }

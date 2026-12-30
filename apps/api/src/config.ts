@@ -11,12 +11,17 @@ const Settings = z.object({
   INVITE_CODE: z.string().trim().min(16).max(200).optional(),
   /** Address ranges of the proxies in front of the API, with commas between. Only these may say who a request is from. */
   TRUST_PROXY: z.string().trim().min(1).optional(),
+  /** For password reset emails: the key from Brevo, and the sender address verified there. */
+  BREVO_API_KEY: z.string().trim().min(1).optional(),
+  MAIL_FROM: z.email().optional(),
 });
 // A public address must not accept sign-ups from everyone just because a setting was forgotten.
 const Config = Settings.refine(
   ({ APP_ORIGIN, INVITE_CODE }) => INVITE_CODE !== undefined || !APP_ORIGIN.startsWith('https:'),
   { path: ['INVITE_CODE'] },
-);
+).refine(({ BREVO_API_KEY, MAIL_FROM }) => (BREVO_API_KEY === undefined) === (MAIL_FROM === undefined), {
+  path: ['BREVO_API_KEY and MAIL_FROM, which go together'],
+});
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env) {
   // Render says what the public address is. A custom domain still needs APP_ORIGIN.
