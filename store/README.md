@@ -106,7 +106,9 @@ The dashboard then asks you to certify that data is not sold, is used only for t
 Make a separate account for reviewers on the live site and enter its email and password in the dashboard. **Never write them in this file**: the repository is public.
 
 ```text
-1. Open https://job-tracker-p9ps.onrender.com (the first load can take a minute) and sign in with the account provided.
+PLEASE NOTE: the site sleeps after 15 minutes without use. The first load can then take about a minute. This is expected: please wait for the sign-in page to appear. If the extension is slow or shows a connection error later, open the site, wait for it to load, and try again.
+
+1. Open https://job-tracker-p9ps.onrender.com and sign in with the account provided.
 2. Click "Browser extension", then "Get a code". It lasts 10 minutes.
 3. Open any public job post and click the extension.
 4. Type the code and click "Connect". The job details appear.
