@@ -26,7 +26,7 @@ services:
       - key: INVITE_CODE
         generateValue: true
       # For password reset emails. Add both by hand on the Environment page, as Render only asks at the start.
-      - key: BREVO_API_KEY
+      - key: GMAIL_SCRIPT_URL
         sync: false
-      - key: MAIL_FROM
+      - key: GMAIL_SCRIPT_SECRET
         sync: false

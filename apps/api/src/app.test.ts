@@ -363,14 +363,15 @@ describe('settings', () => {
     );
   });
 
-  it('needs the email key and sender together', () => {
+  it('needs the email address and secret together', () => {
     const settings = {
       DATABASE_URL: 'postgres://localhost/test',
       APP_ORIGIN: origin,
-      BREVO_API_KEY: 'made-up',
+      GMAIL_SCRIPT_URL: 'https://script.google.com/macros/s/made-up/exec',
     };
-    expect(() => readConfig(settings)).toThrow(/MAIL_FROM/);
-    expect(readConfig({ ...settings, MAIL_FROM: 'jobs@example.com' }).MAIL_FROM).toBe('jobs@example.com');
+    expect(() => readConfig(settings)).toThrow(/GMAIL_SCRIPT_SECRET/);
+    const secret = 'made-up-mail-secret';
+    expect(readConfig({ ...settings, GMAIL_SCRIPT_SECRET: secret }).GMAIL_SCRIPT_SECRET).toBe(secret);
   });
 
   it('refuses a public address without an invite code', () => {
