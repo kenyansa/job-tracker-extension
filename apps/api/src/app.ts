@@ -6,9 +6,11 @@ import {
   ConnectRequest,
   Credentials,
   DeleteAccount,
+  ForgotPassword,
   JobPatch,
   NewJob,
   Registration,
+  ResetPassword,
 } from '@job-tracker/contracts';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
@@ -17,6 +19,7 @@ import * as accounts from './accounts.ts';
 import { sameSecret } from './crypto.ts';
 import { HttpError } from './errors.ts';
 import * as jobs from './jobs.ts';
+import type { SendMail } from './mail.ts';
 
 type Options = {
   pool: Pool;
@@ -30,6 +33,8 @@ type Options = {
   inviteCode?: string | undefined;
   /** Proxies to believe about a person's address, as IP ranges with commas between. */
   trustedProxies?: string | undefined;
+  /** Needed for password resets. */
+  sendMail?: SendMail | undefined;
 };
 
 const sessionCookie = 'session';
@@ -43,6 +48,7 @@ export async function buildApp({
   attemptsPerMinute = 10,
   inviteCode,
   trustedProxies,
+  sendMail,
 }: Options) {
   // Fastify logs the method, path and status only: never bodies, cookies or tokens.
   const app = Fastify({ logger, bodyLimit: 64 * 1024, trustProxy: trustedProxies ?? false });
@@ -65,7 +71,7 @@ export async function buildApp({
       code,
       stack,
     } = error as Error & { statusCode?: number; code?: string };
-    if (statusCode < 500) return reply.code(statusCode).send({ message });
+    if (statusCode < 500 || error instanceof HttpError) return reply.code(statusCode).send({ message });
     // A database error can quote the row it failed on, so its details stay out of the log.
     app.log.error(
       { code, at: stack?.split('\n').filter((line) => line.startsWith('    at ')) },
@@ -100,6 +106,20 @@ export async function buildApp({
     if (!user) throw new HttpError(401, 'Sign in to continue.');
     return user;
   }
+  async function sendResetLink(send: SendMail, email: string) {
+    const token = await accounts.createReset(pool, email);
+    if (!token) return;
+    await send({
+      to: email,
+      subject: 'Reset your Job Tracker password',
+      // Browsers do not send the part after #, so the token stays out of server logs.
+      text: `Open this link to choose a new password. It works once and lasts an hour.
+
+${appOrigin}/#reset=${token}
+
+If you did not ask for this, ignore this email. Your password has not changed.`,
+    });
+  }
   const bearer = (request: FastifyRequest) => /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1];
   async function connected(request: FastifyRequest) {
     const token = bearer(request);
@@ -130,6 +150,22 @@ export async function buildApp({
   app.post('/api/auth/logout', async (request, reply) => {
     const token = request.cookies[sessionCookie];
     if (token) await accounts.endSession(pool, token);
+    return reply.clearCookie(sessionCookie, cookieOptions).code(204).send();
+  });
+  app.post('/api/auth/forgot', attempts, async (request, reply) => {
+    const { email } = ForgotPassword.parse(request.body);
+    if (!sendMail) {
+      throw new HttpError(503, 'Password reset is not set up yet. Ask the person who runs Job Tracker.');
+    }
+    // Not awaited: a slower reply, or an error, would show that the email has an account.
+    void sendResetLink(sendMail, email).catch((error: unknown) =>
+      app.log.error({ reason: error instanceof Error ? error.message : 'unknown' }, 'reset email not sent'),
+    );
+    return reply.code(204).send();
+  });
+  app.post('/api/auth/reset', attempts, async (request, reply) => {
+    const { token, password } = ResetPassword.parse(request.body);
+    await accounts.resetPassword(pool, token, password);
     return reply.clearCookie(sessionCookie, cookieOptions).code(204).send();
   });
   app.get('/api/me', async (request) => ({ email: (await signedIn(request)).email }));

@@ -11,11 +11,20 @@ const Settings = z.object({
   INVITE_CODE: z.string().trim().min(16).max(200).optional(),
   /** Address ranges of the proxies in front of the API, with commas between. Only these may say who a request is from. */
   TRUST_PROXY: z.string().trim().min(1).optional(),
+  /** For password reset emails: the address of the deployed scripts/gmail.gs, and the secret it checks. */
+  GMAIL_SCRIPT_URL: z.url().startsWith('https://script.google.com/').optional(),
+  GMAIL_SCRIPT_SECRET: z.string().trim().min(16).optional(),
 });
 // A public address must not accept sign-ups from everyone just because a setting was forgotten.
 const Config = Settings.refine(
   ({ APP_ORIGIN, INVITE_CODE }) => INVITE_CODE !== undefined || !APP_ORIGIN.startsWith('https:'),
   { path: ['INVITE_CODE'] },
+).refine(
+  ({ GMAIL_SCRIPT_URL, GMAIL_SCRIPT_SECRET }) =>
+    (GMAIL_SCRIPT_URL === undefined) === (GMAIL_SCRIPT_SECRET === undefined),
+  {
+    path: ['GMAIL_SCRIPT_URL and GMAIL_SCRIPT_SECRET, which go together'],
+  },
 );
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env) {

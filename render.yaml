@@ -25,3 +25,8 @@ services:
       # Render makes this up once. Copy it from the dashboard to invite people.
       - key: INVITE_CODE
         generateValue: true
+      # For password reset emails. Add both by hand on the Environment page, as Render only asks at the start.
+      - key: GMAIL_SCRIPT_URL
+        sync: false
+      - key: GMAIL_SCRIPT_SECRET
+        sync: false

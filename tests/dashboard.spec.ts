@@ -70,3 +70,30 @@ test('read the privacy policy without an account', async ({ page }) => {
   await page.getByRole('link', { name: 'Privacy policy' }).click();
   await expect(page.getByRole('heading', { name: 'Privacy policy' })).toBeVisible();
 });
+
+test('reset a forgotten password', async ({ page, request }) => {
+  const email = await createAccount(page);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'I forgot my password' }).click();
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('button', { name: 'Email me a link' }).click();
+  await expect(page.getByRole('status')).toContainText('a link is on its way');
+
+  let link = '';
+  await expect(async () => {
+    const mails = (await (await request.get('/test/mails')).json()) as { to: string; text: string }[];
+    link = /http\S+#reset=\S+/.exec(mails.find((mail) => mail.to === email)?.text ?? '')?.[0] ?? '';
+    expect(link).not.toBe('');
+  }).toPass();
+
+  await page.goto(link);
+  await page.getByLabel('New password').fill('a new made-up password');
+  expect(page.url()).not.toContain('reset');
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await expect(page.getByRole('status')).toContainText('Your password is changed');
+
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('a new made-up password');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText(email)).toBeVisible();
+});

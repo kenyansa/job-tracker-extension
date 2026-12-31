@@ -42,10 +42,11 @@ export type Job = z.infer<typeof Job>;
 export const JobList = z.object({ jobs: z.array(Job) });
 export const SavedJob = z.object({ job: Job, created: z.boolean() });
 
-export const Credentials = z.strictObject({
-  email: z.email('Enter a valid email address.').max(254).toLowerCase(),
-  password: z.string().min(12, 'Use at least 12 characters.').max(200),
-});
+const email = z.email('Enter a valid email address.').max(254).toLowerCase();
+const password = z.string().min(12, 'Use at least 12 characters.').max(200);
+export const Credentials = z.strictObject({ email, password });
+export const ForgotPassword = z.strictObject({ email });
+export const ResetPassword = z.strictObject({ token: z.string().max(100), password });
 export const Registration = Credentials.extend({ inviteCode: z.string().trim().max(200).default('') });
 export const SignUpRules = z.object({ inviteRequired: z.boolean() });
 export const DeleteAccount = z.strictObject({ password: z.string().min(1, 'Enter your password.').max(200) });
