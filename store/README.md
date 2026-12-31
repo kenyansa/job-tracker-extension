@@ -118,6 +118,6 @@ PLEASE NOTE: the site sleeps after 15 minutes without use. The first load can th
 ## Before submitting
 
 - [ ] Click the toolbar button on a few real job posts and save one.
-- [ ] Set `TRUST_PROXY` on Render, or reviewers and everyone else share one limit of 10 sign-in attempts a minute.
+- [x] Set `TRUST_PROXY` on Render, or reviewers and everyone else share one limit of 10 sign-in attempts a minute.
 - [ ] Consider a paid Render plan during review, so the site does not take a minute to wake.
 - [ ] Read the privacy policy, and check that it still matches the answers above.

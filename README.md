@@ -72,7 +72,14 @@ The browser test opens the popup in a tab, because a test cannot click the toolb
 1. In [Neon](https://neon.com), create a project in the region nearest to Frankfurt and copy its connection string. Change `sslmode=require` to `sslmode=verify-full`, so the app always checks it is talking to Neon. The string contains the database password, so paste it only into Render.
 2. In [Render](https://dashboard.render.com), choose **New**, then **Blueprint**, and pick this repository. Check the region first: it cannot be changed later. Paste the connection string when asked for `DATABASE_URL`.
 3. When the deploy finishes, open the service's address and add `/api/health`. It should answer `{"ok":true}`. Then copy `INVITE_CODE` from the service's **Environment** page and use it to create your account.
-4. Set `TRUST_PROXY`. Until then everyone shares one limit of 10 sign-in attempts a minute. Open the site, find your request in the logs and read `remoteAddress`: that is Render's proxy. Set `TRUST_PROXY` to its address range, then look again. When the log shows your own public address, it is done. If it shows another proxy, add that proxy's published ranges too.
+4. Set `TRUST_PROXY` to the value below. Without it, everyone shares one limit of 10 sign-in attempts a minute. The first two ranges are Render's own proxies, and the rest are Cloudflare's ([IPv4](https://www.cloudflare.com/ips-v4), [IPv6](https://www.cloudflare.com/ips-v6)), which can change.
+
+   ```text
+   10.0.0.0/8,127.0.0.0/8,173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32
+   ```
+
+   To check it, open `/api/me?check=1` on the live site and search Render's logs for `check=1`. `remoteAddress` should be your own public address. If it is another proxy's, add that proxy's range.
+
 5. Turn on password reset, as described in the next section.
 6. Build the extension with the same address: `API_URL=https://... APP_URL=https://... npm run zip -w @job-tracker/extension`.
 
